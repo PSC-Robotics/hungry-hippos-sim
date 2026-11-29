@@ -5,9 +5,11 @@ wired the same way.
 The simulated robot is wired as in sim_wiring.py:
   - left wheel:  robot.brain.dc_motor(20, 21)   (motor pad A)
   - right wheel: robot.brain.dc_motor(19, 4)    (motor pad B)
-  - grabber:     robot.brain.servo_driver(sda=17, scl=27), servos 0 (left) and 1 (right):
-                 -1 is open, 1 is closed
+  - grabber:     robot.servo_board, servos 0 (left) and 1 (right): -1 is open, 1 is closed
   - camera:      robot.camera, on the front of the robot
+
+Like a real robot, it isn't perfect: each wheel is a little different, and the camera's
+readings vary a little (see REALISM in sim_wiring.py).
 
 Edit this file, save it, then press Reset Simulation in Webots to run it again.
 SIMULATED_ROBOT.md describes everything the robot can do.
@@ -18,7 +20,7 @@ robot = Robot()  # Waits for the start button: press S in the 3D view, or wait 2
 
 left_wheel = robot.brain.dc_motor(20, 21)
 right_wheel = robot.brain.dc_motor(19, 4)
-grabber = robot.brain.servo_driver(sda=17, scl=27)
+grabber = robot.servo_board
 
 print(f"Starting in zone {robot.zone}")
 robot.brain.led.colour = Colour.GREEN

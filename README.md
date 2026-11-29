@@ -63,7 +63,9 @@ The robot is wired like this:
 | --- | --- |
 | Left wheel | `robot.brain.dc_motor(20, 21)` |
 | Right wheel | `robot.brain.dc_motor(19, 4)` |
-| Grabber jaws | `robot.brain.servo_driver(sda=17, scl=27).servos[0]` and `.servos[1]`: -1 is open, 1 is closed |
+| Grabber jaws | `robot.servo_board.servos[0]` and `.servos[1]`: -1 is open, 1 is closed |
+| Battery | `robot.brain.battery_sensor.voltage` |
+| USB stick | `robot.usbkey`: the `usb` folder in the simulator's folder |
 | Camera | `robot.camera.see()` |
 | LED | `robot.brain.led.colour` |
 | Buzzer | `robot.brain.buzzer.buzz(frequency, duration)` |
@@ -127,7 +129,9 @@ venv/bin/python tools/build_arena.py
 - **Match time:** the 150 second timer starts when your code presses or waits for the start
   button. To turn it off, set `GAME_TIMEOUT` to `None` in
   `controllers/psc_robot/sr/robot3/__init__.py`.
-- **Perfect sensors and motors:** there's no noise, so real robots will be less accurate.
+- **Realism:** as on a real robot, each wheel is slightly different, the camera's readings vary a
+  little and it sometimes misses a marker, and the battery runs down. The levels are set under
+  `REALISM` in `controllers/psc_robot/sim_wiring.py`, where they can also be turned off.
 - **Scoring:** nothing keeps score in the simulation yet.
 
 The rule book is the final word on the game: see

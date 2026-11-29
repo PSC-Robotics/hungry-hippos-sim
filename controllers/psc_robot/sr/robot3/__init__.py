@@ -11,8 +11,9 @@ Your code uses the same names as on the real robot:
     robot.brain.led.colour = Colour.GREEN
 
 Which pins drive which simulated part is set in sim_wiring.py. robot.camera.see() finds
-markers with april_vision, as on the robot. Parts the simulator doesn't have yet (digital
-pins, steppers, I2C devices, the battery sensor, gamepads) raise an error saying so.
+markers with april_vision, as on the robot. As on a real robot, the motors, servos, camera and
+battery aren't perfect: see REALISM in sim_wiring.py. Parts the simulator doesn't have
+(digital pins, steppers, I2C devices, gamepads, the Arduino) raise an error saying so.
 """
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ from controller import Robot as WebotsRobot
 from controller import Speaker as WebotsSpeaker
 
 import sim_wiring
+
+from . import _realism
 
 __all__ = [
     "BRAKE", "COAST", "COMP", "DEV", "INPUT", "INPUT_PULLUP", "OUTPUT", "LED_A", "LED_B",
@@ -202,13 +205,24 @@ class _StatusLED:
 
 
 # ------------------------------------------------------------------------ motors
+# Each wheel's strength, for this run: real motors are never exactly alike.
+_STRENGTH: dict[str, float] = {}
+
+
 class DCMotor:
     """A DC motor through a two-input driver: power from -1 to 1, BRAKE or COAST."""
+
+    _direction = 1  # -1 when IN1 and IN2 are given the other way round
 
     def __init__(self, device, description: str) -> None:
         self._device = device
         self._description = description
         self._power: float = COAST
+        self._max = min(sim_wiring.WHEEL_MAX_SPEED, device.getMaxVelocity())
+        name = device.getName()
+        if name not in _STRENGTH:
+            _STRENGTH[name] = 1 - abs(_realism.uniform(_realism.level("MOTOR_STRENGTH_SPREAD")))
+        self._strength = _STRENGTH[name]
         device.setPosition(float("inf"))
         device.setVelocity(0.0)
 
@@ -221,13 +235,22 @@ class DCMotor:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("power must be a number from -1 to 1, BRAKE or COAST")
         if value == COAST:
-            self._device.setVelocity(0.0)
             self._power = COAST
-            return
-        if math.isnan(value) or not -1 <= value <= 1:
+        elif math.isnan(value) or not -1 <= value <= 1:
             raise ValueError("power must be a number from -1 to 1, BRAKE or COAST")
-        self._device.setVelocity(value * sim_wiring.WHEEL_MAX_SPEED)
-        self._power = float(value)
+        else:
+            self._power = float(value)
+        self._apply()
+
+    def _apply(self) -> None:
+        """Set the wheel's speed from the power, as a real motor would turn."""
+        power = 0.0 if self._power == COAST else self._power
+        if abs(power) < _realism.level("MOTOR_DEADBAND"):
+            power = 0.0  # Too little to overcome friction
+        speed = power * sim_wiring.WHEEL_MAX_SPEED * self._strength
+        if power:
+            speed *= 1 + _realism.gauss(_realism.level("MOTOR_JITTER"))
+        self._device.setVelocity(self._direction * max(-self._max, min(self._max, speed)))
 
     def __repr__(self) -> str:
         return f"<DCMotor {self._description} power={self._power}>"
@@ -235,12 +258,7 @@ class DCMotor:
 
 class _ReversedMotor(DCMotor):
     """A motor whose IN1 and IN2 are given the other way round: it turns the other way."""
-
-    @DCMotor.power.setter
-    def power(self, value) -> None:
-        DCMotor.power.fset(self, value)  # check it, and remember it as given
-        if self._power != COAST:
-            self._device.setVelocity(-self._power * sim_wiring.WHEEL_MAX_SPEED)
+    _direction = -1
 
 
 # ------------------------------------------------------------------------ servos
@@ -292,7 +310,7 @@ class DriverServo:
             value = float(value)
         self._position = value
         if self._device is None:
-            if not self._warned:
+            if value is not None and not self._warned:
                 self._warned = True
                 print(f"Servo {self._channel} isn't connected to anything in the simulator "
                       "(see sim_wiring.py)", flush=True)
@@ -302,7 +320,10 @@ class DriverServo:
             return
         self._device.setAvailableTorque(self._full_torque)
         share = (value + 1) / 2
-        self._device.setPosition(self._angle_minus + share * (self._angle_plus - self._angle_minus))
+        angle = self._angle_minus + share * (self._angle_plus - self._angle_minus)
+        # A real servo stops a little off its target
+        angle += _realism.gauss(_realism.level("SERVO_ERROR") / 2)
+        self._device.setPosition(angle)
 
 
 class ServoDriver:
@@ -310,6 +331,51 @@ class ServoDriver:
 
     def __init__(self, wiring: dict) -> None:
         self.servos = tuple(DriverServo(channel, wiring.get(channel)) for channel in range(16))
+
+
+class ServoBoard:
+    """
+    robot.servo_board: the kit's servo board, a PCA9685 servo driver on a USB adapter. The
+    simulated robot's grabber is on it, on servos[0] and servos[1].
+    """
+
+    def __init__(self, driver: ServoDriver) -> None:
+        self.servos = driver.servos
+
+    def reset(self) -> None:
+        """Stop sending pulses to every servo, so they all go limp."""
+        for servo in self.servos:
+            servo.disable()
+
+    def identify(self):
+        from collections import namedtuple
+        identity = namedtuple("BoardIdentity", "manufacturer board_type asset_tag sw_version")
+        return identity("PSC Robotics", "PSC-USB-SERVO", "sim", "PCA9685")
+
+    def __repr__(self) -> str:
+        return "<USBServoBoard: sim>"
+
+
+class BatterySensor:
+    """
+    robot.brain.battery_sensor: the battery's voltage. The simulated battery starts nearly
+    full, runs down slowly, and drops while the motors work hard, as a real one does.
+    """
+
+    def __init__(self, brain: "Brain") -> None:
+        self._brain = brain
+        self._start = 12.45 + _realism.uniform(0.1 if _realism.level("BATTERY_SAG") else 0)
+
+    @property
+    def voltage(self) -> float:
+        drained = 0.0015 * _webots.getTime()  # About 0.2V in a match
+        load = [abs(m.power) for m in self._brain._motors.values() if m.power != COAST]
+        sag = _realism.level("BATTERY_SAG") * (sum(load) / 2 if load else 0)
+        return round(self._start - drained - sag + _realism.gauss(0.01 if sag or load else 0), 3)
+
+    @property
+    def low(self) -> bool:
+        return self.voltage < 10.5
 
 
 # ------------------------------------------------------------------------ buzzer, button
@@ -420,6 +486,7 @@ class Brain:
         self._motors: dict = {}
         self._drivers: dict = {}
         self._claims: dict[int, str] = {}
+        self._battery = BatterySensor(self)
 
     def _claim(self, pins: tuple, owner: str) -> None:
         for pin in pins:
@@ -473,8 +540,18 @@ class Brain:
         raise _not_in_sim("robot.brain.i2c_bus")
 
     @property
-    def battery_sensor(self):
-        raise _not_in_sim("robot.brain.battery_sensor")
+    def battery_sensor(self) -> BatterySensor:
+        """The battery's voltage: robot.brain.battery_sensor.voltage."""
+        return self._battery
+
+    def _grabber_driver(self) -> ServoDriver:
+        """The servo driver the grabber is on, which is also the servo board."""
+        sda, scl, address = next(iter(sim_wiring.SERVO_DRIVERS))
+        return self.servo_driver(sda=sda, scl=scl, address=address)
+
+    def _update_motors(self) -> None:
+        for motor in self._motors.values():
+            motor._apply()
 
 
 # ------------------------------------------------------------------------ the robot
@@ -513,6 +590,9 @@ class Robot:
             raise SystemExit(0)  # The simulation was stopped or reset
         self._brain.start_button._poll()
         self._status.update(_webots.getTime())
+        self._steps = getattr(self, "_steps", 0) + 1
+        if self._steps % 6 == 0:  # The wheels' speed wobbles a little, about 10 times a second
+            self._brain._update_motors()
         if (GAME_TIMEOUT is not None and self._start_time is not None and not self._match_over
                 and _webots.getTime() - self._start_time >= GAME_TIMEOUT):
             self._match_over = True
@@ -556,18 +636,24 @@ class Robot:
         return True
 
     @property
-    def usbkey(self):
-        raise _not_in_sim("robot.usbkey")
+    def usbkey(self) -> Path:
+        """The simulated USB stick: the usb folder in the simulator's folder."""
+        folder = Path(__file__).resolve().parents[4] / "usb"
+        folder.mkdir(exist_ok=True)
+        return folder
 
-    # Student Robotics boards. The PSC kit has none, so, as on a real PSC robot, these are
-    # empty and asking for "the" board says so.
+    # Student Robotics' motor board and power board aren't in the PSC kit, so, as on a real PSC
+    # robot, these are empty and asking for "the" board says so. The servo board is the kit's.
     @property
     def motor_boards(self) -> dict:
         return {}
 
     @property
     def servo_boards(self) -> dict:
-        return {}
+        """The servo boards, by name: the simulated robot has one, "sim"."""
+        if not hasattr(self, "_servo_board"):
+            self._servo_board = ServoBoard(self._brain._grabber_driver())
+        return {"sim": self._servo_board}
 
     @property
     def arduinos(self) -> dict:
@@ -587,9 +673,9 @@ class Robot:
                            "brain board: robot.brain.dc_motor(20, 21)")
 
     @property
-    def servo_board(self):
-        raise RuntimeError("No servo boards are connected. On the PSC kit, servos use a "
-                           "servo driver: robot.brain.servo_driver(sda=17, scl=27).servos[0]")
+    def servo_board(self) -> ServoBoard:
+        """The servo board: robot.servo_board.servos[0] and [1] are the grabber's jaws."""
+        return self.servo_boards["sim"]
 
     @property
     def power_board(self):

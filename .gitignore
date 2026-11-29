@@ -8,3 +8,5 @@ worlds/.*.jpg
 controllers/psc_robot/runtime.ini
 # The simulator's Python environment, made by setup.py
 venv/
+# The simulated USB stick (robot.usbkey)
+usb/

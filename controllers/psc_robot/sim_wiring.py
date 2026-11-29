@@ -15,10 +15,11 @@ DC_MOTORS = {
     (19, 4): "right wheel motor",
 }
 
-# PCA9685 servo drivers, by the GPIO pins their SDA and SCL are wired to, and their I2C
-# address, with the servo plugged into each of the driver's channels:
-#   robot.brain.servo_driver(sda=17, scl=27).servos[0]  ->  the grabber's left jaw
-#   robot.brain.servo_driver(sda=17, scl=27).servos[1]  ->  the grabber's right jaw
+# The grabber's servos are on the kit's servo board, a PCA9685 servo driver on a USB adapter:
+#   robot.servo_board.servos[0]  ->  the grabber's left jaw
+#   robot.servo_board.servos[1]  ->  the grabber's right jaw
+# The same driver can also be reached as a servo driver wired to two GPIO pins, by the pins
+# its SDA and SCL are on and its I2C address: robot.brain.servo_driver(sda=17, scl=27).
 # For each servo: its device in the robot model, and its angle (radians) at position -1
 # and at position 1. Both jaws are fitted so that -1 is open and 1 is closed.
 SERVO_DRIVERS = {
@@ -47,3 +48,19 @@ MARKER_SIZES = {
     range(0, 20): 0.150,    # wall markers
     range(20, 101): 0.080,  # tokens
 }
+
+# Realism. Real motors, servos, cameras and batteries aren't perfect, so the simulated ones
+# aren't either: code that works here should cope with a real robot. Each time the simulation
+# is reset, each wheel gets a slightly different strength, and every reading varies a little.
+# Set a level to 0 to turn that part off, or REALISM to False to turn all of it off.
+REALISM = True
+MOTOR_STRENGTH_SPREAD = 0.05   # each wheel's top speed is up to 5% above or below the other's
+MOTOR_JITTER = 0.02            # while driving, a wheel's speed wobbles by about 2%
+MOTOR_DEADBAND = 0.08          # below this power, a motor can't overcome friction and stays still
+SERVO_ERROR = 0.03             # radians: a servo stops up to about this far off its target
+CAMERA_DISTANCE_ERROR = 0.015  # each distance the camera measures is off by about 1.5%
+CAMERA_ANGLE_ERROR = 0.008     # radians (about half a degree) of error in each angle
+CAMERA_MISS_RATE = 0.03        # a marker is sometimes missed, more often when it's far away
+CAMERA_PIXEL_NOISE = 4         # grey levels of noise in each picture, like a real webcam's
+BATTERY_SAG = 0.4              # volts the battery drops while both wheels are at full power
+RANDOM_SEED = None             # a number gives the same randomness every time

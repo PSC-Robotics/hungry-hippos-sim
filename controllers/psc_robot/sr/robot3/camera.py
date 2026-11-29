@@ -14,6 +14,7 @@ from april_vision import FrameSource, Processor
 
 import sim_wiring
 
+from . import _realism
 from .marker import Marker
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ class _WebotsFrameSource(FrameSource):
         self._robot = robot
         self._timestep = timestep
         self._enabled = False
+        self._noise = np.random.default_rng(_realism.seed_for_numpy())
 
     def read(self, fresh: bool = True) -> np.ndarray:
         if not self._enabled:
@@ -37,8 +39,12 @@ class _WebotsFrameSource(FrameSource):
             self._enabled = True
             self._robot._step()
         width, height = self._device.getWidth(), self._device.getHeight()
-        image = np.frombuffer(self._device.getImage(), np.uint8)
-        return image.reshape((height, width, 4)).copy()
+        image = np.frombuffer(self._device.getImage(), np.uint8).reshape((height, width, 4)).copy()
+        sigma = _realism.level("CAMERA_PIXEL_NOISE")
+        if sigma > 0:  # A real webcam's picture is a little grainy
+            noise = self._noise.normal(0, sigma, (height, width, 1))
+            image[:, :, :3] = np.clip(image[:, :, :3] + noise, 0, 255).astype(np.uint8)
+        return image
 
 
 def _calibration(device) -> tuple[float, float, float, float]:
@@ -54,6 +60,28 @@ def _marker_sizes() -> dict[int, float]:
         for marker_id in ids:
             sizes[marker_id] = size
     return sizes
+
+
+def _realistic(marker: Marker) -> Optional[Marker]:
+    """
+    The marker as a real camera would report it: a little error in its distance and angles,
+    and sometimes missed altogether, more often the further away it is. None if it's missed.
+    """
+    distance = marker.position.distance
+    if _realism.chance(_realism.level("CAMERA_MISS_RATE") * (1 + distance / 1500)):
+        return None
+    angle_error = _realism.level("CAMERA_ANGLE_ERROR")
+    position = marker.position._replace(
+        distance=max(1, round(distance * (1 + _realism.gauss(_realism.level("CAMERA_DISTANCE_ERROR"))))),
+        horizontal_angle=_realism.wrap(marker.position.horizontal_angle + _realism.gauss(angle_error)),
+        vertical_angle=_realism.wrap(marker.position.vertical_angle + _realism.gauss(angle_error)),
+    )
+    orientation = marker.orientation._replace(
+        yaw=_realism.wrap(marker.orientation.yaw + _realism.gauss(angle_error * 4)),
+        pitch=_realism.wrap(marker.orientation.pitch + _realism.gauss(angle_error * 4)),
+        roll=_realism.wrap(marker.orientation.roll + _realism.gauss(angle_error * 2)),
+    )
+    return marker._replace(position=position, orientation=orientation)
 
 
 class SimCamera:
@@ -85,7 +113,8 @@ class SimCamera:
         markers = self._processor.see(frame=frame)
         if save:
             self._processor.save(save, frame=frame, detections=markers)
-        return [Marker.from_april_vision_marker(marker) for marker in markers]
+        return [m for m in (_realistic(Marker.from_april_vision_marker(marker)) for marker in markers)
+                if m is not None]
 
     def capture(self, *, save: Optional[PathLike] = None) -> np.ndarray:
         """The camera's image, as on the real robot (BGRA here, from Webots)."""

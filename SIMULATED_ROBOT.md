@@ -18,13 +18,15 @@ Everything is wired to the brain board, as on a real robot. The pins below are s
 |------|--------------|--------------|
 | Left wheel motor | Motor pad A: GPIO 20 (IN1), GPIO 21 (IN2) | `robot.brain.dc_motor(in1_pin=20, in2_pin=21)` |
 | Right wheel motor | Motor pad B: GPIO 19 (IN1), GPIO 4 (IN2) | `robot.brain.dc_motor(in1_pin=19, in2_pin=4)` |
-| Servo driver (PCA9685) | SDA GPIO 17, SCL GPIO 27, address 0x40 | `robot.brain.servo_driver(sda=17, scl=27)` |
-| Grabber, left jaw | Servo driver channel 0 | `grabber.servos[0].position` |
-| Grabber, right jaw | Servo driver channel 1 | `grabber.servos[1].position` |
+| Servo board | USB | `robot.servo_board` |
+| Grabber, left jaw | Servo board port 0 | `robot.servo_board.servos[0].position` |
+| Grabber, right jaw | Servo board port 1 | `robot.servo_board.servos[1].position` |
 | Camera | USB | `robot.camera` |
 | LED | The brain board | `robot.brain.led` |
 | Buzzer | The brain board | `robot.brain.buzzer` |
 | Start button | The brain board | `robot.brain.start_button` |
+| Battery sensor | The brain board | `robot.brain.battery_sensor.voltage` |
+| USB stick | The `usb` folder in the simulator's folder | `robot.usbkey` |
 
 Using pins that aren't wired raises an error saying what is. The pins the robot uses
 itself (the start button, buzzer and LEDs' pins, and GPIO 0 to 3, 14 and 15) are refused,
@@ -62,7 +64,7 @@ Two jaws at the front, each on its own servo. Position `-1` is open and `1` is c
 both jaws. `None` lets a jaw go limp.
 
 ```python
-grabber = robot.brain.servo_driver(sda=17, scl=27)
+grabber = robot.servo_board
 grabber.servos[0].position = 1     # Close both jaws
 grabber.servos[1].position = 1
 robot.sleep(0.5)                   # A jaw takes about 0.2 seconds to close
@@ -88,7 +90,7 @@ for marker in robot.camera.see():
 | Position | 100mm in front of the axle, 260mm above the floor, facing straight ahead |
 | Markers | Walls: IDs 0 to 19, 150mm. Tokens: IDs 20 to 100, 80mm |
 
-Distances are within about 1% of the true distance. Because the camera faces straight
+Distances vary by about 2% from picture to picture, as on a real robot (see [Differences from a real robot](#differences-from-a-real-robot)). Because the camera faces straight
 ahead from 260mm up, a token goes out of view below the camera when it's about 280mm away
 along the floor, so drive the last part of the way to a token without looking.
 `robot.camera.see(save="image.jpg")` saves what the camera saw, with the markers
@@ -130,23 +132,39 @@ check that sound isn't muted in Webots.
 | Mass | About 3.3kg |
 | Flag | On a pole at the back, in the robot's corner colour |
 
-## Not simulated yet
+## Battery and USB stick
 
-These raise an error saying they aren't in the simulator yet: digital pins
-(`robot.brain.pins`), stepper motors, I2C devices, the battery sensor, gamepads, the
-Arduino and ultrasound sensors.
+`robot.brain.battery_sensor.voltage` gives the battery's voltage, as on a real robot. The
+simulated battery starts at about 12.4V, runs down slowly through a match, and drops a little
+while the wheels work hard.
 
-As on a real PSC robot, there are no Student Robotics boards: `robot.motor_boards` and
-`robot.servo_boards` are empty, and `robot.motor_board` or `robot.servo_board` raises an
-error pointing you to `robot.brain`. `robot.is_simulated` is `True`, so your code can tell
-it's in the simulator. Servos also have `disable()`, `set_duty_limits()` and
-`get_duty_limits()` as on the robot, although the duty limits don't change how far a
-simulated servo moves.
+`robot.usbkey` is the `usb` folder in the simulator's folder, so pictures saved with
+`robot.camera.see(save=robot.usbkey / "seen.jpg")` can be opened from there.
+
+## Not in the simulator
+
+These raise an error saying they aren't in the simulator: digital pins
+(`robot.brain.pins`), stepper motors, I2C devices, gamepads, the Arduino and ultrasound
+sensors.
+
+As on a real PSC robot, there's no Student Robotics motor board or power board:
+`robot.motor_boards` is empty, and `robot.motor_board` raises an error pointing you to
+`robot.brain`. The grabber's servos can also be reached as a servo driver on GPIO pins,
+`robot.brain.servo_driver(sda=17, scl=27)`, for code written that way. `robot.is_simulated`
+is `True`, so your code can tell it's in the simulator. Servos also have `disable()`,
+`set_duty_limits()` and `get_duty_limits()` as on the robot, although the duty limits don't
+change how far a simulated servo moves.
 
 ## Differences from a real robot
 
-- **Perfect sensors and motors.** There's no noise: the camera sees markers exactly, and
-  the wheels never slip unless they're pushing something. Real readings will vary more.
+- **Realism.** Like a real robot, the simulated one isn't perfect. Each time the simulation
+  is reset, each wheel gets a slightly different strength, so equal powers don't drive quite
+  straight; very low powers don't turn the wheels at all; servos stop slightly off their
+  target; the camera's distances and angles vary a little between pictures, and it sometimes
+  misses a marker, more often when it's far away. Code that copes with this copes better with
+  a real robot. Each level is set under `REALISM` in `controllers/psc_robot/sim_wiring.py`:
+  set one to 0 to turn it off, `REALISM = False` to turn all of it off, or `RANDOM_SEED` to a
+  number to get the same randomness every run.
 - **Made-up sizes.** The robot's size, mass and wheels are assumptions. Wall thickness,
   token mass and token friction aren't in the rule book either, so they're guesses too.
 - **Servo direction.** On a real robot, two mirrored servos turn opposite ways for the same
