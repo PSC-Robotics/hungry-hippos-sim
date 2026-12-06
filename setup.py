@@ -4,16 +4,17 @@ Sets up the simulator. Run this once after downloading it, and again after updat
 
 It:
 1. creates a Python environment for the simulator in the venv folder,
-2. installs the packages in requirements.txt into it,
+2. installs the packages in requirements.txt, and april_vision, into it,
 3. checks they work,
 4. tells Webots to run the robot's code with that Python (controllers/psc_robot/runtime.ini).
 
 Your other Python projects aren't affected.
 
-It needs Python 3.13. If you start it with another version, it finds Python 3.13 and uses
-that instead. Double-click it on Windows, or in a terminal in this folder run
-    python3.13 setup.py        (macOS and Linux)
-    py -3.13 setup.py          (Windows)
+It needs Python 3.10 to 3.14 (3.14 or 3.13 is best). If you start it with another
+version, it finds a supported one on this computer and uses that instead. Double-click it
+on Windows, or in a terminal in this folder run
+    python3 setup.py           (macOS and Linux)
+    py setup.py                (Windows)
 """
 from __future__ import annotations
 
@@ -33,11 +34,16 @@ RUNTIME_INI = ROOT / "controllers" / "psc_robot" / "runtime.ini"
 
 RED, GREEN, RESET = "\x1b[31;1m", "\x1b[32m", "\x1b[0m"
 
-# The robot's packages need Python 3.13: on Windows, april_vision's camera packages
-# (winrt) have no versions for Python 3.14 yet.
-WANTED = (3, 13)
-WANTED_TEXT = "3.13"
-DOWNLOAD = "https://www.python.org/downloads/latest/python3.13/"
+# The Python versions the robot's packages support, newest first.
+SUPPORTED = [(3, 14), (3, 13), (3, 12), (3, 11), (3, 10)]
+SUPPORTED_TEXT = "3.10 to 3.14"
+DOWNLOAD = "https://www.python.org/downloads/latest/python3.14/"
+
+# april_vision finds the markers. It's installed without its dependencies: on Windows they
+# include winrt packages, which it only uses to list real USB cameras (the simulator's
+# camera is Webots'), and which have no versions for Python 3.14. Its other dependencies
+# are in requirements.txt.
+APRIL_VISION = "april_vision==3.0.0"
 
 
 def venv_python() -> Path:
@@ -46,19 +52,24 @@ def venv_python() -> Path:
     return VENV / "bin" / "python"
 
 
-def find_wanted_python() -> str | None:
-    """Find a Python 3.13 on this computer, or None if there isn't one."""
+def find_supported_python() -> str | None:
+    """Find a supported Python on this computer, newest first, or None if there isn't one."""
     candidates: list[list[str]] = []
-    if platform.system() == "Windows":
-        candidates.append(["py", f"-{WANTED_TEXT}"])
-    for name in (f"python{WANTED_TEXT}", "python3", "python"):
-        if shutil.which(name):
-            candidates.append([shutil.which(name)])
+    for major, minor in SUPPORTED:
+        if platform.system() == "Windows":
+            candidates.append(["py", f"-{major}.{minor}"])
+        found = shutil.which(f"python{major}.{minor}")
+        if found:
+            candidates.append([found])
+    for name in ("python3", "python"):
+        found = shutil.which(name)
+        if found:
+            candidates.append([found])
     for command in candidates:
         try:
             out = subprocess.run(
-                command + ["-c", "import sys; print(sys.version_info[:2] == "
-                                 f"{WANTED}); print(sys.executable)"],
+                command + ["-c", "import sys; print(sys.version_info[:2] in "
+                                 f"{SUPPORTED}); print(sys.executable)"],
                 capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError):
             continue
@@ -105,12 +116,15 @@ def main() -> None:
     print(f"Python {platform.python_version()} on {platform.platform()}")
 
     print(f"\nCreating the simulator's Python environment in {VENV}")
-    venv.create(VENV, with_pip=True, clear=True)
+    # Link to the Python rather than copying it, as `python -m venv` does: a copy can't
+    # find its library with some builds of Python on macOS and Linux.
+    venv.create(VENV, with_pip=True, clear=True, symlinks=platform.system() != "Windows")
     python = venv_python()
 
     print("\nInstalling the packages it needs (this can take a few minutes)")
     run(python, "-m", "pip", "install", "--upgrade", "pip")
     run(python, "-m", "pip", "install", "--only-binary=:all:", "-r", REQUIREMENTS)
+    run(python, "-m", "pip", "install", "--only-binary=:all:", "--no-deps", APRIL_VISION)
 
     print("\nChecking they work")
     run(python, "-c", "import cv2, numpy, april_vision")
@@ -122,21 +136,21 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if sys.version_info[:2] != WANTED:
+    if sys.version_info[:2] not in SUPPORTED:
         # Started with another Python, for example by double-clicking when a newer one is
-        # installed too: run setup again with Python 3.13 if it's on this computer.
+        # installed too: run setup again with a supported Python if there's one.
         if platform.system() == "Windows":
             os.system("")
         print(f"This is Python {platform.python_version()}, but the simulator needs "
-              f"Python {WANTED_TEXT}.")
-        wanted = find_wanted_python()
-        if wanted is None:
-            print(f"\n{RED}Python {WANTED_TEXT} isn't installed. Install it from {DOWNLOAD} "
-                  f"then run setup.py again.{RESET}")
+              f"Python {SUPPORTED_TEXT}.")
+        supported = find_supported_python()
+        if supported is None:
+            print(f"\n{RED}No supported Python is installed. Install Python 3.14 from "
+                  f"{DOWNLOAD} then run setup.py again.{RESET}")
             pause()
             sys.exit(1)
-        print(f"Running setup with Python {WANTED_TEXT} instead ({wanted})\n", flush=True)
-        sys.exit(subprocess.call([wanted, str(Path(__file__).resolve())]))
+        print(f"Running setup with {supported} instead\n", flush=True)
+        sys.exit(subprocess.call([supported, str(Path(__file__).resolve())]))
     try:
         main()
     except Exception:

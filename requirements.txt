@@ -1,6 +1,10 @@
 # The Python packages the simulated robot needs. setup.py installs these into the
 # simulator's own Python environment (the venv folder), so they don't affect your other
-# Python projects. Versions are chosen to work with Python 3.10 to 3.13.
-april_vision==3.0.0
+# Python projects. Versions are chosen to work with Python 3.10 to 3.14.
+#
+# setup.py also installs april_vision 3.0.0 on its own, without its dependencies (see
+# setup.py), so these include the ones it needs.
 opencv-python-headless>=4.10,<5
 numpy>=2.2,<3
+pyapriltags>=3.4.3,<3.4.4
+pyquaternion>=0.9.9,<1

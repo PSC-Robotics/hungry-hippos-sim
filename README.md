@@ -14,9 +14,10 @@ challenge.
    - On recent macOS versions the R2025a release can fail to start
      ([cyberbotics/webots#6976](https://github.com/cyberbotics/webots/issues/6976)). If it
      does, install a [nightly build](https://github.com/cyberbotics/webots/releases) instead.
-2. Install [Python 3.13](https://www.python.org/downloads/latest/python3.13/). On Windows, tick
-   **Add python.exe to PATH** in the installer. It must be 3.13: some of the packages the robot
-   needs don't support Python 3.14 yet. You can have other versions installed as well.
+2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/). On Windows, tick
+   **Add python.exe to PATH** in the installer. Python 3.10 to 3.13 work too, so a computer
+   that already has one of those doesn't need another. You can have other versions installed
+   as well.
 3. [Download the latest release](https://github.com/PSC-Robotics/hungry-hippos-sim/releases/latest/download/hungry-hippos-sim.zip)
    and unzip it. Or clone this repository:
 
@@ -27,10 +28,11 @@ challenge.
    the simulator, in a `venv` folder, installs the packages the robot needs into it
    (`requirements.txt`) and tells Webots to use it. It takes a minute or two, and doesn't
    change your other Python projects.
-   - **Windows:** double-click `setup.py`, or in a terminal in the folder run `py -3.13 setup.py`.
-   - **macOS and Linux:** in a terminal in the folder, run `python3.13 setup.py`.
+   - **Windows:** double-click `setup.py`, or in a terminal in the folder run `py setup.py`.
+   - **macOS and Linux:** in a terminal in the folder, run `python3 setup.py`.
 
-   If it's started with another version of Python, it finds Python 3.13 and uses that instead.
+   If it's started with a version of Python it can't use, it finds a supported one (newest
+   first) and uses that instead.
 
    Run it again after downloading a new version, or if Webots says a module such as `cv2` or
    `april_vision` is missing.
