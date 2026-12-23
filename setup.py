@@ -73,9 +73,9 @@ def find_supported_python() -> str | None:
                 capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError):
             continue
-        lines = out.stdout.split()
+        lines = out.stdout.splitlines()  # not split(): the path can have spaces in it
         if out.returncode == 0 and len(lines) >= 2 and lines[0] == "True":
-            return lines[1]
+            return lines[1].strip()
     return None
 
 
@@ -93,7 +93,7 @@ def write_runtime_ini(python: Path) -> None:
     kept: list[str] = []
     in_python = False
     if RUNTIME_INI.exists():
-        for line in RUNTIME_INI.read_text().splitlines():
+        for line in RUNTIME_INI.read_text(encoding="utf-8", errors="replace").splitlines():
             if line.strip() == "[python]":
                 in_python = True
             elif in_python and line.strip().startswith("["):
@@ -106,7 +106,8 @@ def write_runtime_ini(python: Path) -> None:
     if kept:
         kept.append("")
     kept += ["[python]", f"COMMAND = {python}", ""]
-    RUNTIME_INI.write_text("\n".join(kept))
+    # Webots reads this file as UTF-8, whatever the computer's own encoding is
+    RUNTIME_INI.write_text("\n".join(kept), encoding="utf-8")
 
 
 def main() -> None:
@@ -153,6 +154,12 @@ if __name__ == "__main__":
         sys.exit(subprocess.call([supported, str(Path(__file__).resolve())]))
     try:
         main()
+    except PermissionError as error:
+        # Windows won't replace the environment while Webots is running the robot with it
+        print(f"\n{RED}Setup can't change {error.filename}. Close Webots, then run setup.py "
+              f"again.{RESET}")
+        pause()
+        sys.exit(1)
     except Exception:
         traceback.print_exc()
         print(f"\n{RED}Setup failed: see the error above.{RESET}")

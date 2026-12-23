@@ -10,10 +10,9 @@ challenge.
 
 ## Install
 
-1. Install [Webots R2025a](https://cyberbotics.com/#download).
-   - On recent macOS versions the R2025a release can fail to start
-     ([cyberbotics/webots#6976](https://github.com/cyberbotics/webots/issues/6976)). If it
-     does, install a [nightly build](https://github.com/cyberbotics/webots/releases) instead.
+1. Install [Webots R2027a](https://cyberbotics.com/#download). A computer that already has
+   Webots R2025a doesn't need the new version, except on recent macOS versions, where R2025a
+   can fail to start.
 2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/). On Windows, tick
    **Add python.exe to PATH** in the installer. Python 3.10 to 3.13 work too, so a computer
    that already has one of those doesn't need another. You can have other versions installed

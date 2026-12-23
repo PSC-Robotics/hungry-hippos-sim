@@ -33,10 +33,19 @@ from controller import Speaker as WebotsSpeaker
 import sim_wiring
 
 from . import _realism
+from ._names import (
+    A0, A1, A2, A3, A4, A5, OUT_FIVE_VOLT, OUT_H0, OUT_H1, OUT_L0, OUT_L1, OUT_L3,
+    BatteryMonitorError, BoardDisconnectionError, I2CError, MetadataKeyError,
+    MetadataNotReadyError, RawSerialDevice, list_ports,
+)
 
+# The same names as the real library, so code for the real robot imports here too.
 __all__ = [
-    "BRAKE", "COAST", "COMP", "DEV", "INPUT", "INPUT_PULLUP", "OUTPUT", "LED_A", "LED_B",
-    "LED_C", "Colour", "Note", "Robot",
+    "A0", "A1", "A2", "A3", "A4", "A5", "BRAKE", "COAST", "COMP", "DEV", "INPUT",
+    "INPUT_PULLUP", "LED_A", "LED_B", "LED_C", "OUTPUT", "OUT_FIVE_VOLT", "OUT_H0", "OUT_H1",
+    "OUT_L0", "OUT_L1", "OUT_L3", "BatteryMonitorError", "BoardDisconnectionError", "Colour",
+    "I2CError", "MetadataKeyError", "MetadataNotReadyError", "Note", "RawSerialDevice",
+    "Robot", "list_ports",
 ]
 
 _webots = WebotsRobot()
