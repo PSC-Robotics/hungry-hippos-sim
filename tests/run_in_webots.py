@@ -9,6 +9,7 @@ the example robot.py. It fails unless both finish without an error.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -60,11 +61,17 @@ def run(webots: str, folder: Path, port: int, expected: str) -> bool:
     stop(process)
     reader.join(5)
     text = "".join(lines)
-    return expected in text and "Your code has finished" in text and "crashed" not in text
+    errors = [line for line in lines if line.startswith("ERROR")]
+    return (expected in text and "Your code has finished" in text and "crashed" not in text
+            and not errors)
 
 
 def main() -> int:
     webots = sys.argv[1]
+    if sys.platform == "win32":  # Windows' temporary folder has the user's name in its path
+        temp = Path(tempfile.gettempdir()) / "Zoë test"
+        temp.mkdir(exist_ok=True)
+        os.environ["TEMP"] = os.environ["TMP"] = tempfile.tempdir = str(temp)
     folder = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(tempfile.mkdtemp()) / "simulator"
     print(f"Copying the simulator to {folder}", flush=True)
     shutil.copytree(ROOT, folder, ignore=shutil.ignore_patterns(".git", "venv", "usb",

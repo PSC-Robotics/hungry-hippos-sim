@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import math
 from os import PathLike
+from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 import cv2
 import numpy as np
-from april_vision import FrameSource, Processor
+from april_vision import Frame, FrameSource, Processor
 
 import sim_wiring
 
@@ -84,6 +85,20 @@ def _realistic(marker: Marker) -> Optional[Marker]:
     return marker._replace(position=position, orientation=orientation)
 
 
+class _Processor(Processor):
+    """Saves pictures itself: on Windows, OpenCV can't write to a path with accents in it."""
+
+    def _save(self, frame: Frame, name, colour: bool = True) -> None:
+        path = Path(name)
+        if not path.suffix:
+            path = path.with_suffix(".jpg")
+        _, data = cv2.imencode(path.suffix, frame.colour_frame if colour else frame.grey_frame)
+        try:
+            path.write_bytes(data.tobytes())
+        except OSError as error:  # As on the robot, this doesn't stop your code
+            print(f"The picture couldn't be saved to {path}: {error.strerror}", flush=True)
+
+
 class SimCamera:
     """
     robot.camera: the simulated camera. see() finds the markers it can see, as on the
@@ -91,7 +106,7 @@ class SimCamera:
     """
 
     def __init__(self, device, robot: "Robot", timestep: int) -> None:
-        self._processor = Processor(
+        self._processor = _Processor(
             _WebotsFrameSource(device, robot, timestep),
             calibration=_calibration(device),
             name="sim",

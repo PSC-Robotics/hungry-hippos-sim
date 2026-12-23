@@ -60,6 +60,9 @@ assert not math.isnan(robot.time())
 picture = robot.usbkey / "seen.jpg"
 robot.camera.see(save=picture)
 assert picture.stat().st_size > 1000
+robot.camera.capture(save=robot.usbkey / "plain")  # .jpg is added
+assert (robot.usbkey / "plain.jpg").stat().st_size > 1000
+robot.camera.see(save=robot.usbkey / "no such folder" / "seen.jpg")  # only prints a message
 
 for missing in ("arduino", "gamepad"):
     try:
