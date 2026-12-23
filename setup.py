@@ -80,8 +80,11 @@ def find_supported_python() -> str | None:
 
 
 def pause() -> None:
-    if sys.stdin.isatty():
-        input("Press Enter to close.")
+    try:
+        if sys.stdin.isatty():
+            input("Press Enter to close.")
+    except EOFError:  # Nobody to press it: Windows counts an empty input as a keyboard
+        print()
 
 
 def run(*args: str) -> None:
