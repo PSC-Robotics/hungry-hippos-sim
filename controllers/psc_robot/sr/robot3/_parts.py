@@ -81,7 +81,7 @@ class _Drive:
         self.device = _device(self.name)
         self._sensor = _device(f"{self.name} sensor")
         self._sensor.enable(_TIMESTEP)
-        slide = row.get("slide", False)
+        self.slide = slide = bool(row.get("slide", False))
         self._most = self.device.getMaxForce() if slide else self.device.getMaxTorque()
         self._allow = self.device.setAvailableForce if slide else self.device.setAvailableTorque
         self._fastest = self.device.getMaxVelocity()
@@ -116,7 +116,8 @@ class DCDrive(_Drive):
         self.power: float = COAST
         self._top = float(row["speed"]) * (
             1 - abs(_realism.uniform(_realism.level("MOTOR_STRENGTH_SPREAD"))))
-        self._pull, self._wobble, self._steps = 0.0, 1.0, 0
+        self._pull, self._wobble, self._steps, self._load = 0.0, 1.0, 0, 0.0
+        (self.device.enableForceFeedback if self.slide else self.device.enableTorqueFeedback)(round(DT * 1000))
         self.device.setPosition(math.inf)
         self.drive()
 
@@ -129,12 +130,24 @@ class DCDrive(_Drive):
         self._steps += 1
         # With no power, a turning motor is a generator: braking joins its wires, so it slows
         # itself down. Coasting leaves them open, and only the gearbox slows it.
-        pull = 0.0 if self.power == COAST else self.torque * abs(power - self.speed / self._top)
-        if power:  # Enough left at its speed for a light load, or it would hunt up and down
-            pull = max(pull, 0.25 * self.torque)
-        self._pull += (pull - self._pull) / 2
-        self.pull(max(self._pull, FRICTION * self.torque))
-        self.turn_at(power * self._top * self._wobble)
+        if not power:
+            pull = 0.0 if self.power == COAST else self.torque * abs(self.speed / self._top)
+            self._pull += (pull - self._pull) / 2
+            self._load = 0.0
+            self.pull(max(self._pull, FRICTION * self.torque))
+            self.turn_at(0)
+            return
+        # The speed it settles at depends on what it's pulling, which is measured and smoothed.
+        # It may use a little more than that speed's pull to get there, but never more than when still.
+        way, most = math.copysign(1, power), abs(power) * self.torque
+        self._load += (max(-most, min(most, self.pulling() * way)) - self._load) * 0.15
+        line = self.torque * abs(power - self.speed / self._top)
+        self.pull(max(min(most, line + 0.3 * most), FRICTION * self.torque))
+        self.turn_at(way * max(0.0, abs(power) - self._load / self.torque) * self._top * self._wobble)
+
+    def pulling(self) -> float:
+        """What it pulled with in the last step."""
+        return self.device.getForceFeedback() if self.slide else self.device.getTorqueFeedback()
 
 
 class StepperDrive(_Drive):
