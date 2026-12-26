@@ -44,6 +44,15 @@ YELLOW, PINK = "#f4d43c", "#ea45cf"
 FLOOR_GREY, TAPE_RED = "#c8c8c8", "#dc2a2a"
 TOKEN_BLUE = "#9db8d9"
 
+# --- Tyres of robots made in Robot Designer, by their contactMaterial ----------
+ROLL = 0.05  # what a roller still drags as it turns
+TYRES = {"rubber": 1.0, "soft tyre": 1.4, "hard tyre": 0.5}
+# Wheels with rollers slide one way and grip the other. Webots measures the first number along the
+# wheel's shaft, turned by the angle: an omni wheel slides along its shaft, a mecanum wheel at 45
+# degrees to it. A left-handed one has the rollers of a robot's front left and back right wheels.
+# Which side of the robot the shaft points to makes no difference.
+ROLLERS = {"omni": 0.0, "mecanum left": math.pi / 4, "mecanum right": -math.pi / 4}
+
 
 def world_xy(rx, ry):
     return rx - ARENA / 2, ARENA / 2 - ry
@@ -230,6 +239,18 @@ def viewpoint_rotation(yaw, pitch):
     return f"{axis[0]:.5f} {axis[1]:.5f} {axis[2]:.5f} {angle:.5f}"
 
 
+def contact_properties():
+    """How each pair of materials rubs. "default" is the floor, the walls and most of a robot."""
+    lines = ['material2 "caster" coulombFriction [ 0.01 ]', 'material2 "token" coulombFriction [ 0.5 ]']
+    for name, grip in TYRES.items():
+        lines += [f'material1 "{name}" coulombFriction [ {grip} ] bounce 0',
+                  f'material1 "{name}" material2 "token" coulombFriction [ {0.8 * grip:g} ] bounce 0']
+    for name, angle in ROLLERS.items():
+        lines += [f'material1 "{name}" coulombFriction [ {ROLL} 1 0 ] frictionRotation {angle:.6g} 0 bounce 0',
+                  f'material1 "{name}" material2 "token" coulombFriction [ 0.5 ] bounce 0']
+    return "\n".join(f"    ContactProperties {{ {line} }}" for line in lines)
+
+
 def build_world():
     floor_half = ARENA / 2
     floor = quad_face([(-floor_half, -floor_half, 0), (floor_half, -floor_half, 0),
@@ -252,8 +273,7 @@ WorldInfo {{
   title "Hungry Hippos"
   basicTimeStep 16
   contactProperties [
-    ContactProperties {{ material2 "caster" coulombFriction [ 0.01 ] }}
-    ContactProperties {{ material2 "token" coulombFriction [ 0.5 ] }}
+{contact_properties()}
   ]
 }}""",
         f"""Viewpoint {{

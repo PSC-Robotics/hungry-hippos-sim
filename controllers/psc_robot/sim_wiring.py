@@ -4,6 +4,10 @@ How the simulated robot is wired: which pins each part is connected to.
 This is the simulator's version of the wiring on a real robot. Your code uses the same
 pins as on the real robot, and this table says which simulated part each one drives.
 To wire something differently, change it here, as you would move the wires on the HAT.
+
+A robot made in Robot Designer (design.psc-robotics.uk) brings its own tables in place of
+DC_MOTORS and SERVO_DRIVERS, with each motor's speed and pull, and more tables for the parts this
+robot doesn't have. Change its wiring there, not here.
 """
 
 # DC motors, through motor drivers on the HAT's motor pads, as on the real brain board:
@@ -62,5 +66,6 @@ CAMERA_DISTANCE_ERROR = 0.015  # each distance the camera measures is off by abo
 CAMERA_ANGLE_ERROR = 0.008     # radians (about half a degree) of error in each angle
 CAMERA_MISS_RATE = 0.03        # a marker is sometimes missed, more often when it's far away
 CAMERA_PIXEL_NOISE = 4         # grey levels of noise in each picture, like a real webcam's
+SENSOR_ERROR = 0.01            # distance and line sensors, which some designed robots have: about 1%
 BATTERY_SAG = 0.4              # volts the battery drops while both wheels are at full power
 RANDOM_SEED = None             # a number gives the same randomness every time

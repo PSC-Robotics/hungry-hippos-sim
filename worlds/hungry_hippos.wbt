@@ -10,6 +10,18 @@ WorldInfo {
   contactProperties [
     ContactProperties { material2 "caster" coulombFriction [ 0.01 ] }
     ContactProperties { material2 "token" coulombFriction [ 0.5 ] }
+    ContactProperties { material1 "rubber" coulombFriction [ 1.0 ] bounce 0 }
+    ContactProperties { material1 "rubber" material2 "token" coulombFriction [ 0.8 ] bounce 0 }
+    ContactProperties { material1 "soft tyre" coulombFriction [ 1.4 ] bounce 0 }
+    ContactProperties { material1 "soft tyre" material2 "token" coulombFriction [ 1.12 ] bounce 0 }
+    ContactProperties { material1 "hard tyre" coulombFriction [ 0.5 ] bounce 0 }
+    ContactProperties { material1 "hard tyre" material2 "token" coulombFriction [ 0.4 ] bounce 0 }
+    ContactProperties { material1 "omni" coulombFriction [ 0.05 1 0 ] frictionRotation 0 0 bounce 0 }
+    ContactProperties { material1 "omni" material2 "token" coulombFriction [ 0.5 ] bounce 0 }
+    ContactProperties { material1 "mecanum left" coulombFriction [ 0.05 1 0 ] frictionRotation 0.785398 0 bounce 0 }
+    ContactProperties { material1 "mecanum left" material2 "token" coulombFriction [ 0.5 ] bounce 0 }
+    ContactProperties { material1 "mecanum right" coulombFriction [ 0.05 1 0 ] frictionRotation -0.785398 0 bounce 0 }
+    ContactProperties { material1 "mecanum right" material2 "token" coulombFriction [ 0.5 ] bounce 0 }
   ]
 }
 Viewpoint {

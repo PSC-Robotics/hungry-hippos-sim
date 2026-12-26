@@ -25,7 +25,9 @@ def main() -> None:
         print("Your code crashed", flush=True)
     robot = sim._INSTANCE
     if robot is None:
-        return
+        if (getattr(sim.sim_wiring, "ARDUINO", None) or {}).get("mode") != "own":
+            return
+        robot = sim.Robot(wait_for_start=False)  # The Arduino's own sketch runs without any Python
     robot._finish()
     if crashed:
         robot._status.state = "finished"
@@ -33,7 +35,12 @@ def main() -> None:
     print("Your code has finished", flush=True)
     # Keep the simulation running, with the motors stopped, until it's stopped or reset.
     while True:
-        robot._step()
+        try:
+            robot._step()
+        except sim._MatchOver:
+            if getattr(robot, "_sketch", None) is None:
+                raise
+            print("Your Arduino sketch carries on, as it would on a real robot", flush=True)
 
 
 if __name__ == "__main__":

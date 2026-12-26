@@ -14,6 +14,8 @@ Which pins drive which simulated part is set in sim_wiring.py. robot.camera.see(
 markers with april_vision, as on the robot. As on a real robot, the motors, servos, camera and
 battery aren't perfect: see REALISM in sim_wiring.py. Parts the simulator doesn't have
 (digital pins, steppers, I2C devices, gamepads, the Arduino) raise an error saying so.
+
+A robot made in Robot Designer can have more of them: see _parts.py.
 """
 from __future__ import annotations
 
@@ -571,20 +573,26 @@ class Robot:
         global _INSTANCE
         _INSTANCE = self
         self._status = _StatusLED()
-        self._brain = Brain(self)
+        self._brain = self._make_brain()
         args = sys.argv[1:]
         self._zone = int(args[0]) if args else 0
         self._started = False
         self._start_time: Optional[float] = None
         self._match_over = False
-        from .camera import SimCamera
-        self._camera = SimCamera(_webots.getDevice("camera"), self, _TIMESTEP)
+        self._cameras = self._make_cameras()
         print(f"Simulated robot in zone {self._zone}", flush=True)
         self.sleep(0.5)  # booting
         if wait_for_start:
             self.wait_start()
         else:
             self._start_time = _webots.getTime()
+
+    def _make_brain(self) -> Brain:
+        return Brain(self)
+
+    def _make_cameras(self) -> dict:
+        from .camera import SimCamera
+        return {"sim": SimCamera(_webots.getDevice("camera"), self, _TIMESTEP)}
 
     @property
     def brain(self) -> Brain:
@@ -706,12 +714,12 @@ class Robot:
     @property
     def camera(self):
         """The robot's camera: robot.camera.see() for the markers it can see."""
-        return self._camera
+        return self._cameras["sim"]
 
     @property
     def cameras(self) -> dict:
-        """Every camera, by name: the simulated robot has one, "sim"."""
-        return {"sim": self._camera}
+        """Every camera, by name: the simulator's own robot has one, "sim"."""
+        return self._cameras
 
     @property
     def arduino(self):
@@ -738,3 +746,8 @@ class Robot:
         self._brain.led.colour = Colour.OFF
         self._status.state = "finished"
         self._step()
+
+
+# A robot made in Robot Designer brings its own wiring tables, and more parts than this one has.
+if hasattr(sim_wiring, "DESIGN"):
+    from ._parts import DesignedRobot as Robot  # type: ignore  # noqa: E402, F811

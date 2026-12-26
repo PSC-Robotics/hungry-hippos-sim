@@ -33,10 +33,10 @@ def stop(process: subprocess.Popen) -> None:
         process.kill()
 
 
-def run(webots: str, folder: Path, port: int, expected: str) -> bool:
-    """Run the world until the robot's code finishes. True if it printed the expected line."""
+def run(webots: str, folder: Path, port: int, expected: str, world: str = "hungry_hippos") -> bool:
+    """Run a world until the robot's code finishes. True if it printed the expected line."""
     command = [webots, "--batch", "--mode=fast", "--minimize", "--stdout", "--stderr",
-               f"--port={port}", str(folder / "worlds" / "hungry_hippos.wbt")]
+               f"--port={port}", str(folder / "worlds" / f"{world}.wbt")]
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
     lines: list[str] = []
