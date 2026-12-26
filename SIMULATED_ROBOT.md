@@ -9,6 +9,21 @@ Your code goes in `controllers/psc_robot/robot.py`. Save it, then press **Reset
 Simulation** (⇧⌘T) in Webots to run it from the start. Your prints, buzzer notes and
 any errors appear in the Webots **Console**.
 
+## Your own robot
+
+You can build a robot of your own in 3D with Robot Designer, at
+[design.psc-robotics.uk](https://design.psc-robotics.uk), and use it here in place of the
+ready-made one. In the designer, open the **...** menu and choose **Files for the simulator**.
+Unzip that into the simulator's folder, so it replaces `protos/SimpleRobot.proto` and
+`controllers/psc_robot/sim_wiring.py`, then reload the world in Webots. Keep copies of those two
+files if you want to go back to the ready-made robot.
+
+It comes with starter code named after the robot, for you to copy into `robot.py`. The comments
+in `sim_wiring.py` say how to use each part. Designed robots can have more DC motors, stepper
+motors, lifts, servos, extra cameras, distance and line sensors, limit switches, and mecanum and
+omni wheels. An Arduino can run the kit's own firmware, as `robot.arduino`, or your own sketch,
+which needs [Node.js](https://nodejs.org) on your computer.
+
 ## Attached boards
 
 Everything is wired to the brain board, as on a real robot. The pins below are set in
