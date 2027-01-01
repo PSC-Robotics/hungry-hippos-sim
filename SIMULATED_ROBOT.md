@@ -21,7 +21,8 @@ files if you want to go back to the ready-made robot.
 It comes with starter code named after the robot, for you to copy into `robot.py`. The comments
 in `sim_wiring.py` say how to use each part. Designed robots can have more DC motors, stepper
 motors, lifts, servos, extra cameras, distance and line sensors, limit switches, and mecanum and
-omni wheels. An Arduino can run the kit's own firmware, as `robot.arduino`, or your own sketch,
+omni wheels. A servo board without USB works too, as
+`robot.brain.servo_driver(sda=17, scl=27)` with the pins it's on. An Arduino can run the kit's own firmware, as `robot.arduino`, or your own sketch,
 which needs [Node.js](https://nodejs.org) on your computer.
 
 ## Attached boards

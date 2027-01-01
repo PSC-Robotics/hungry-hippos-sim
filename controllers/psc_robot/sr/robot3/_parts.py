@@ -29,7 +29,7 @@ import sim_wiring
 
 from . import (
     COAST, INPUT, INPUT_PULLUP, OUTPUT, BatterySensor, Brain, DCMotor, GPIOPinMode, Robot,
-    ServoBoard, _check_pin, _MatchOver, _not_in_sim, _realism, _TIMESTEP, _webots,
+    ServoBoard, ServoDriver, _check_pin, _MatchOver, _not_in_sim, _realism, _TIMESTEP, _webots,
 )
 
 DT = _TIMESTEP / 1000
@@ -733,6 +733,31 @@ class _Battery(BatterySensor):
         return self.voltage < 10.5 * BATTERY / 12
 
 
+def _user(owner: tuple) -> str:
+    return {"pin": f"robot.brain.pins[{owner[1]}]", "i2c": "a servo driver"}.get(owner[0], "another motor")
+
+
+def _pin_drivers() -> dict:
+    """The servo drivers on two of the brain board's pins, for a robot that was designed."""
+    return {key: rows for key, rows in _table("SERVO_DRIVERS").items()
+            if all(isinstance(row, dict) for row in rows.values())}
+
+
+def _sixteen(robot: "DesignedRobot", rows: dict) -> _Ports:
+    return _Ports(
+        Servo(robot._add(_servo_drive(rows[channel])) if channel in rows else None, channel,
+              f"Servo {channel} isn't connected to anything in the simulator (see sim_wiring.py)",
+              4000, "Servo pulse limits are ints in µs, in the range 500 to 4000")
+        for channel in range(16))
+
+
+class PinServoDriver(ServoDriver):
+    """A servo board without USB, on two of the brain board's pins."""
+
+    def __init__(self, servos: _Ports) -> None:
+        self.servos = servos
+
+
 class DesignedBrain(Brain):
     """robot.brain: everything on the brain board."""
 
@@ -749,6 +774,7 @@ class DesignedBrain(Brain):
                           for pins, row in _table("STEPPERS").items()}
         self._switches = {pin: Switch(row["switch"], robot) for pin, row in _table("BRAIN_PINS").items()
                           if "switch" in row}
+        self._on_pins = {key: PinServoDriver(_sixteen(robot, rows)) for key, rows in _pin_drivers().items()}
         self._outputs = _Outputs(self._dc, self._stepping, {})
         self.pins = BrainPins(self)
 
@@ -760,8 +786,7 @@ class DesignedBrain(Brain):
         for pin in pins:
             owner = self._owners.get(pin, key)
             if owner != key:
-                user = f"robot.brain.pins[{owner[1]}]" if owner[0] == "pin" else "another motor"
-                raise ValueError(f"GPIO {pin} is already used by {user}")
+                raise ValueError(f"GPIO {pin} is already used by {_user(owner)}")
         for pin in pins:
             self._owners[pin] = key
 
@@ -806,15 +831,25 @@ class DesignedBrain(Brain):
         for pin in (step_pin, direction_pin):
             owner = self._owners.get(pin)
             if owner is not None and owner[0] != "stepper":
-                user = f"robot.brain.pins[{pin}]" if owner[0] == "pin" else "another motor"
-                raise ValueError(f"GPIO {pin} is already used by {user}")
+                raise ValueError(f"GPIO {pin} is already used by {_user(owner)}")
         if (step_pin, direction_pin) not in self._stepping:
             raise _wired("stepper motor", (step_pin, direction_pin), self._stepping, "GPIO ")
         self._robot._move_once(Stepper, self._stepping[step_pin, direction_pin],
                                steps if direction else -steps, step_delay_us)
 
     def servo_driver(self, *, sda: int, scl: int, address: int = 0x40):
-        """This robot's servos are on its servo board."""
+        """A servo board without USB, by the pins its SDA and SCL are on. Its servos are
+        servos[0] to servos[15]."""
+        key = (sda, scl, address)
+        if key in self._on_pins:
+            self._take(("i2c", *key), (sda, scl), ("sda", "scl"))
+            return self._on_pins[key]
+        if self._on_pins:
+            _check_pin(sda, "sda")
+            _check_pin(scl, "scl")
+            a, b, c = next(iter(self._on_pins))
+            raise ValueError(f"No servo driver is wired to SDA=GPIO {sda}, SCL=GPIO {scl} at address "
+                             f"{address:#x} on this robot. It has one on sda={a}, scl={b}, address={c:#x}")
         if not _table("SERVO_DRIVERS"):
             raise ValueError("No servo driver is wired to the brain board's pins on this robot. Its "
                              "servos are on the servo board: robot.servo_board.servos[0]")
@@ -1339,11 +1374,7 @@ class DesignedRobot(Robot):
         self._servo_board = None
         rows = _table("SERVO_BOARD")
         if rows:
-            self._servo_board = ServoBoard(SimpleNamespace(servos=_Ports(
-                Servo(self._add(_servo_drive(rows[channel])) if channel in rows else None, channel,
-                      f"Servo {channel} isn't connected to anything in the simulator (see sim_wiring.py)",
-                      4000, "Servo pulse limits are ints in µs, in the range 500 to 4000")
-                for channel in range(16))))
+            self._servo_board = ServoBoard(SimpleNamespace(servos=_sixteen(self, rows)))
         table = getattr(sim_wiring, "ARDUINO", None)
         if table is not None:
             wires = _Wires(self, table)
@@ -1413,6 +1444,9 @@ class DesignedRobot(Robot):
             stepper._close()
         if self._servo_board is not None:
             self._servo_board.reset()
+        for driver in self._brain._on_pins.values():
+            for servo in driver.servos:
+                servo.disable()
         if self._arduino is not None:
             self._arduino._finish()
         super()._finish()
@@ -1422,13 +1456,16 @@ class DesignedRobot(Robot):
     def servo_boards(self) -> dict:
         """The servo boards, by name: a robot can have one, "sim"."""
         if self._servo_board is None:
-            return super().servo_boards if _table("SERVO_DRIVERS") else {}
+            return super().servo_boards if _table("SERVO_DRIVERS") and not _pin_drivers() else {}
         return {"sim": self._servo_board}
 
     @property
     def servo_board(self) -> ServoBoard:
         """The servo board: robot.servo_board.servos[0].position."""
         boards = self.servo_boards
+        for sda, scl, _ in () if boards else _pin_drivers():
+            raise RuntimeError("This robot's servo board has no USB, so it isn't robot.servo_board. Use "
+                               f"robot.brain.servo_driver(sda={sda}, scl={scl})")
         if not boards:
             raise RuntimeError("Nothing is plugged into a servo board on this robot. Wire its "
                                "servos to one in Robot Designer")

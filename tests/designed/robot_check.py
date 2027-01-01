@@ -131,6 +131,17 @@ assert abs(drives["spinner"].speed) < 0.1
 servos[7].position = 0  # nothing there: it only says so
 says(IndexError, "0 to 15", lambda: servos[16])
 
+# A servo board without USB, on two pins
+driver = brain.servo_driver(sda=17, scl=16)
+assert driver is brain.servo_driver(sda=17, scl=16)
+driver.servos[3].position = -1
+robot.sleep(1)
+near(drives["pin servo"].at, -math.pi / 4, 0.06, "Servo at -1, on a board without USB")
+driver.servos[4].position = 0  # nothing there: it only says so
+says(IndexError, "0 to 15", lambda: driver.servos[16])
+says(ValueError, "sda=17, scl=16", lambda: brain.servo_driver(sda=16, scl=17))
+says(ValueError, "already used by a servo driver", lambda: brain.stepper(17, 24))
+
 # Arduino, with the kit's program
 fan = arduino.dc_motor(6, 5)
 fan.power = 1

@@ -90,6 +90,8 @@ def robot() -> str:
     parts.append(moving("tilt servo", (0.05, -0.08, 0.13), UP, "Box { size 0.06 0.01 0.01 }",
                         "maxVelocity 7.7 FORCE 1.08 minPosition -1.572 maxPosition 1.572 controlPID 25 0 0",
                         offset=(0.03, 0, 0), mass=0.03))
+    parts.append(moving("pin servo", (0.05, 0.04, 0.13), UP, "Cylinder { height 0.01 radius 0.01 }",
+                        "maxVelocity 7.7 FORCE 1.08 minPosition -1.572 maxPosition 1.572 controlPID 25 0 0"))
     parts.append(moving("spinner", (0.1, 0.09, 0.12), UP, "Cylinder { height 0.01 radius 0.02 }",
                         "maxVelocity 7 FORCE 0.95"))
     parts.append(moving("Arduino fan", (0.1, 0, 0.12), UP, "Cylinder { height 0.01 radius 0.02 }",

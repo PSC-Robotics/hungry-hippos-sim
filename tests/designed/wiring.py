@@ -12,7 +12,11 @@ STEPPERS = {
     (23, 24): {"motor": "turntable", "step": 0.00392699, "full": 8, "torque": 0.28, "top": 75.4, "slide": False},
     (25, 26): {"motor": "lift", "step": 5e-06, "full": 8, "torque": 77, "top": 0.096, "slide": True},
 }
-SERVO_DRIVERS = {}
+SERVO_DRIVERS = {
+    (17, 16, 0x40): {
+        3: {"motor": "pin servo", "travel": 3.14159, "speed": 7, "torque": 1.08, "endless": False},
+    },
+}
 SERVO_BOARD = {
     0: {"motor": "tilt servo", "travel": 3.14159, "speed": 7, "torque": 1.08, "endless": False},
     1: {"motor": "spinner", "travel": 0, "speed": 6.3, "torque": 0.95, "endless": True},
